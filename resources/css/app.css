@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Sticky table headers */
+@layer components {
+    /* Make table header sticky */
+    .fi-ta-header {
+        @apply sticky top-0 z-10;
+    }
+
+    .fi-ta thead {
+        @apply sticky top-0 z-10 bg-white dark:bg-slate-900;
+    }
+
+    .fi-ta thead th {
+        @apply bg-white dark:bg-slate-900 shadow-sm relative;
+    }
+
+    /* Table wrapper with overflow */
+    .fi-ta {
+        @apply overflow-x-auto;
+    }
+
+    /* Sidebar toggle button */
+    .sidebar-toggle-btn {
+        @apply inline-flex items-center justify-center w-10 h-10 rounded-lg transition-colors duration-200;
+        @apply text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800;
+    }
+
+    .sidebar-toggle-btn:focus {
+        @apply outline-none ring-2 ring-offset-2 ring-blue-500;
+    }
+}
+
+/* Desktop sidebar collapse - smooth transitions */
+.fi-sidebar {
+    transition: all 300ms ease-in-out;
+}
+
+.fi-main {
+    transition: all 300ms ease-in-out;
+}
+
+/* When sidebar is hidden on desktop */
+@screen lg {
+    .fi-sidebar.hidden {
+        @apply -translate-x-full lg:translate-x-0 lg:w-0 lg:overflow-hidden lg:border-r-0;
+        width: 0;
+        margin: 0;
+        padding: 0;
+    }
+
+    .fi-main.lg\:ml-0 {
+        @apply ml-0;
+    }
+}

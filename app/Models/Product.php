@@ -1,0 +1,139 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Product extends Model
+{
+    use HasFactory;
+    protected $fillable = [
+        'sku',
+        'name',
+        'category',
+        'batch',
+        'size',
+        'color',
+        'fabric_type',
+        'image',
+        'cost_price',
+        'selling_price',
+        'stock', // always current thanks to StockMovement booted()
+        'reserved_quantity',
+        'status',
+    ];
+
+    /**
+     * Human readable status label for UI/export.
+     */
+    public function getStatusLabelAttribute()
+    {
+        $map = [
+            'available' => 'Available',
+            'reserved' => 'Reserved',
+            'to_be_shipped' => 'To Be Shipped',
+            'discontinued' => 'Discontinued',
+        ];
+
+        return $map[$this->status] ?? 'Unknown';
+    }
+
+    /**
+     * Derived stock status (inventory-focused): out_of_stock | low_stock | in_stock
+     */
+    public function getStockStatusAttribute(): string
+    {
+        // Use available stock (stock minus reserved) to determine inventory health
+        $available = $this->available_stock;
+
+        if ($available <= 0) {
+            return 'out_of_stock';
+        }
+
+        if ($available <= 5) {
+            return 'low_stock';
+        }
+
+        return 'in_stock';
+    }
+
+    /**
+     * Available stock after subtracting reserved quantity.
+     */
+    public function getAvailableStockAttribute(): int
+    {
+        $available = $this->stock - ($this->reserved_quantity ?? 0);
+        return $available > 0 ? (int) $available : 0;
+    }
+
+    /**
+     * Adjust reserved quantity by delta (positive or negative). Ensures non-negative.
+     */
+    public function adjustReservedQuantity(int $delta): void
+    {
+        $new = max(0, ($this->reserved_quantity ?? 0) + $delta);
+        $this->update(['reserved_quantity' => $new]);
+    }
+
+    protected static function booted()
+    {
+        // Default new products to 'available' as product-level status
+        static::creating(function ($product) {
+            if (empty($product->status)) {
+                $product->status = 'available';
+            }
+        });
+    }
+
+    // Relationship to stock movements
+    public function stockMovements()
+    {
+        return $this->hasMany(StockMovement::class);
+    }
+
+    public function reservations()
+    {
+        return $this->hasMany(Reservation::class);
+    }
+
+    public function salesOrders()
+    {
+        return $this->hasMany(SalesOrder::class);
+    }
+
+    /**
+     * Evaluate and set product-level status from existing reservations.
+     * Priority: if any reservation is 'confirmed' -> 'to_be_shipped'
+     * else if any reservation is 'pending' -> 'reserved'
+     * else -> 'available' (unless discontinued)
+     */
+    public function evaluateStatusFromReservations()
+    {
+        if ($this->status === 'discontinued') {
+            return;
+        }
+
+        $hasConfirmed = $this->reservations()->where('status', 'confirmed')->exists();
+        if ($hasConfirmed) {
+            $this->update(['status' => 'to_be_shipped']);
+            return;
+        }
+
+        $hasPending = $this->reservations()->where('status', 'pending')->exists();
+        if ($hasPending) {
+            $this->update(['status' => 'reserved']);
+            return;
+        }
+
+        $this->update(['status' => 'available']);
+    }
+
+    // currentStock() is no longer needed:
+    // public function currentStock(): int
+    // {
+    //     return $this->stockMovements()->sum(
+    //         \DB::raw("CASE WHEN type='in' THEN quantity ELSE -quantity END")
+    //     );
+    // }
+}
