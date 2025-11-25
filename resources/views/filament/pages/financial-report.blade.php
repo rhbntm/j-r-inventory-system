@@ -147,10 +147,10 @@
                     <tr>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Order ID</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Buyer</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Product</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Items</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Platform</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
-                        <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Qty</th>
+                        <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total</th>
                         <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Income</th>
                         <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Profit</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Date</th>
@@ -162,8 +162,19 @@
                         <td class="px-4 py-3 whitespace-nowrap font-mono text-xs">{{ $order->order_id }}</td>
                         <td class="px-4 py-3 whitespace-nowrap">{{ $order->buyer_name }}</td>
                         <td class="px-4 py-3">
-                            <div class="text-sm font-medium text-gray-900 dark:text-white">{{ $order->product?->sku }}</div>
-                            <div class="text-xs text-gray-500 dark:text-gray-400">{{ Str::limit($order->product?->name, 30) }}</div>
+                            @if($order->items->count() > 0)
+                                <div class="text-sm">
+                                    @foreach($order->items as $item)
+                                        <div class="flex items-center gap-2 {{ !$loop->last ? 'mb-1' : '' }}">
+                                            <span class="font-medium text-gray-900 dark:text-white">{{ $item->product?->sku }}</span>
+                                            <span class="text-gray-500 dark:text-gray-400">×{{ $item->quantity }}</span>
+                                            <span class="text-xs text-gray-400">{{ Str::limit($item->product?->name, 20) }}</span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @else
+                                <span class="text-gray-400 text-sm">No items</span>
+                            @endif
                         </td>
                         <td class="px-4 py-3 whitespace-nowrap">
                             <span class="px-2 py-1 text-xs font-semibold rounded-full 
@@ -183,7 +194,9 @@
                                 {{ ucfirst($order->status) }}
                             </span>
                         </td>
-                        <td class="px-4 py-3 text-right whitespace-nowrap">{{ $order->quantity }}</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap font-semibold">
+                            ₱{{ number_format($order->total_amount, 2) }}
+                        </td>
                         <td class="px-4 py-3 text-right whitespace-nowrap font-semibold text-green-600 dark:text-green-400">
                             ₱{{ number_format($order->actual_income, 2) }}
                         </td>

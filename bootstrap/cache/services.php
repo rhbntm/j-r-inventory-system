@@ -46,8 +46,9 @@
     42 => 'Termwind\\Laravel\\TermwindServiceProvider',
     43 => 'Pest\\Laravel\\PestServiceProvider',
     44 => 'RyanChandler\\BladeCaptureDirective\\BladeCaptureDirectiveServiceProvider',
-    45 => 'App\\Providers\\AppServiceProvider',
-    46 => 'App\\Providers\\Filament\\AdminPanelProvider',
+    45 => 'Spatie\\Activitylog\\ActivitylogServiceProvider',
+    46 => 'App\\Providers\\AppServiceProvider',
+    47 => 'App\\Providers\\Filament\\AdminPanelProvider',
   ),
   'eager' => 
   array (
@@ -80,8 +81,9 @@
     26 => 'Termwind\\Laravel\\TermwindServiceProvider',
     27 => 'Pest\\Laravel\\PestServiceProvider',
     28 => 'RyanChandler\\BladeCaptureDirective\\BladeCaptureDirectiveServiceProvider',
-    29 => 'App\\Providers\\AppServiceProvider',
-    30 => 'App\\Providers\\Filament\\AdminPanelProvider',
+    29 => 'Spatie\\Activitylog\\ActivitylogServiceProvider',
+    30 => 'App\\Providers\\AppServiceProvider',
+    31 => 'App\\Providers\\Filament\\AdminPanelProvider',
   ),
   'deferred' => 
   array (

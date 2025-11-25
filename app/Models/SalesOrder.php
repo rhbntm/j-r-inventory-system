@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Spatie\Activitylog\Traits\LogsActivity;
+use Spatie\Activitylog\LogOptions;
 
 class SalesOrder extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsActivity;
     // Status constants
     const STATUS_PENDING = 'pending';
     const STATUS_SHIPPING = 'shipping';
@@ -16,16 +18,13 @@ class SalesOrder extends Model
     const STATUS_REFUNDED = 'refunded';
 
     protected $fillable = [
-        'product_id',
         'order_id',
         'buyer_name',
         'platform',
         'status',
-        'quantity',
-        'cost_price',
-        'selling_price',
         'platform_deduction',
         'actual_income',
+        'total_amount',
         'notes',
         'order_date',
         'delivered_date',
@@ -34,34 +33,47 @@ class SalesOrder extends Model
     protected $casts = [
         'order_date' => 'date',
         'delivered_date' => 'date',
-        'cost_price' => 'decimal:2',
-        'selling_price' => 'decimal:2',
         'platform_deduction' => 'decimal:2',
         'actual_income' => 'decimal:2',
+        'total_amount' => 'decimal:2',
     ];
 
     /**
-     * Relationship: Sales order belongs to a product
+     * Relationship: Sales order has many line items
      */
-    public function product()
+    public function items()
     {
-        return $this->belongsTo(Product::class);
+        return $this->hasMany(SalesOrderItem::class);
     }
 
     /**
-     * Accessor: Total cost (cost_price * quantity)
+     * Activity log configuration
+     */
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['order_id', 'buyer_name', 'platform', 'status', 'total_amount', 'platform_deduction', 'actual_income'])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs()
+            ->setDescriptionForEvent(fn(string $eventName) => "Sales order {$eventName}");
+    }
+
+    /**
+     * Accessor: Total cost (sum of all line items' cost)
      */
     public function getTotalCostAttribute()
     {
-        return $this->cost_price * $this->quantity;
+        return $this->items->sum(function ($item) {
+            return $item->cost_price * $item->quantity;
+        });
     }
 
     /**
-     * Accessor: Total selling price (selling_price * quantity)
+     * Accessor: Total selling price (sum of all line items' subtotal)
      */
     public function getTotalSellingPriceAttribute()
     {
-        return $this->selling_price * $this->quantity;
+        return $this->items->sum('subtotal');
     }
 
     /**
@@ -90,21 +102,27 @@ class SalesOrder extends Model
     {
         parent::boot();
 
-        // Auto-populate cost_price from product when creating
+        // Calculate total_amount and actual_income when creating
         static::creating(function ($salesOrder) {
-            if (!$salesOrder->cost_price && $salesOrder->product) {
-                $salesOrder->cost_price = $salesOrder->product->cost_price;
-            }
-            
-            // Calculate actual_income if not set
-            if (!$salesOrder->actual_income) {
-                $salesOrder->actual_income = ($salesOrder->selling_price * $salesOrder->quantity) - $salesOrder->platform_deduction;
-            }
+            // These will be calculated after items are saved
+            // See SalesOrderResource for the actual calculation logic
         });
 
         // Recalculate actual_income when updating
         static::updating(function ($salesOrder) {
-            $salesOrder->actual_income = ($salesOrder->selling_price * $salesOrder->quantity) - $salesOrder->platform_deduction;
+            if ($salesOrder->isDirty('total_amount') || $salesOrder->isDirty('platform_deduction')) {
+                $salesOrder->actual_income = $salesOrder->total_amount - $salesOrder->platform_deduction;
+            }
         });
+    }
+
+    /**
+     * Helper method: Recalculate totals from line items
+     */
+    public function recalculateTotals()
+    {
+        $this->total_amount = $this->items->sum('subtotal');
+        $this->actual_income = $this->total_amount - $this->platform_deduction;
+        $this->save();
     }
 }

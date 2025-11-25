@@ -84,48 +84,54 @@ class SalesOrderObserver
     }
     
     /**
-     * Deduct stock from product and create stock movement log
+     * Deduct stock from products and create stock movement logs
      */
     private function deductStock(SalesOrder $salesOrder): void
     {
-        $product = $salesOrder->product;
-        
-        if (!$product) {
-            return;
+        // Iterate through each line item and deduct stock
+        foreach ($salesOrder->items as $item) {
+            $product = $item->product;
+            
+            if (!$product) {
+                continue;
+            }
+            
+            // Deduct from product stock
+            $product->decrement('stock', $item->quantity);
+            
+            // Create stock movement log
+            \App\Models\StockMovement::create([
+                'product_id' => $item->product_id,
+                'type' => 'out',
+                'quantity' => $item->quantity,
+                'note' => "Sales Order #{$salesOrder->order_id} - Delivered to {$salesOrder->buyer_name}",
+            ]);
         }
-        
-        // Deduct from product stock
-        $product->decrement('stock', $salesOrder->quantity);
-        
-        // Create stock movement log
-        \App\Models\StockMovement::create([
-            'product_id' => $salesOrder->product_id,
-            'type' => 'out',
-            'quantity' => $salesOrder->quantity,
-            'note' => "Sales Order #{$salesOrder->order_id} - Delivered to {$salesOrder->buyer_name}",
-        ]);
     }
     
     /**
-     * Restore stock to product and create stock movement log
+     * Restore stock to products and create stock movement logs
      */
     private function restoreStock(SalesOrder $salesOrder): void
     {
-        $product = $salesOrder->product;
-        
-        if (!$product) {
-            return;
+        // Iterate through each line item and restore stock
+        foreach ($salesOrder->items as $item) {
+            $product = $item->product;
+            
+            if (!$product) {
+                continue;
+            }
+            
+            // Restore to product stock
+            $product->increment('stock', $item->quantity);
+            
+            // Create stock movement log
+            \App\Models\StockMovement::create([
+                'product_id' => $item->product_id,
+                'type' => 'in',
+                'quantity' => $item->quantity,
+                'note' => "Sales Order #{$salesOrder->order_id} - {$salesOrder->status} (stock restored)",
+            ]);
         }
-        
-        // Restore to product stock
-        $product->increment('stock', $salesOrder->quantity);
-        
-        // Create stock movement log
-        \App\Models\StockMovement::create([
-            'product_id' => $salesOrder->product_id,
-            'type' => 'in',
-            'quantity' => $salesOrder->quantity,
-            'note' => "Sales Order #{$salesOrder->order_id} - {$salesOrder->status} (stock restored)",
-        ]);
     }
 }

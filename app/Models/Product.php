@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spatie\Activitylog\Traits\LogsActivity;
+use Spatie\Activitylog\LogOptions;
 
 class Product extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsActivity;
     protected $fillable = [
         'sku',
         'name',
@@ -23,6 +25,18 @@ class Product extends Model
         'reserved_quantity',
         'status',
     ];
+
+    /**
+     * Activity log configuration
+     */
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['sku', 'name', 'category', 'batch', 'size', 'color', 'fabric_type', 'cost_price', 'selling_price', 'stock', 'status'])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs()
+            ->setDescriptionForEvent(fn(string $eventName) => "Product {$eventName}");
+    }
 
     /**
      * Human readable status label for UI/export.
@@ -100,6 +114,11 @@ class Product extends Model
     public function salesOrders()
     {
         return $this->hasMany(SalesOrder::class);
+    }
+
+    public function salesOrderItems()
+    {
+        return $this->hasMany(SalesOrderItem::class);
     }
 
     /**

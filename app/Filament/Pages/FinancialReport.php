@@ -65,7 +65,7 @@ class FinancialReport extends Page
     public function getOrders()
     {
         return \App\Models\SalesOrder::query()
-            ->with('product')
+            ->with('items.product')
             ->when($this->dateFrom, fn($q) => $q->whereDate('order_date', '>=', $this->dateFrom))
             ->when($this->dateTo, fn($q) => $q->whereDate('order_date', '<=', $this->dateTo))
             ->orderBy('order_date', 'desc')
@@ -78,12 +78,17 @@ class FinancialReport extends Page
         
         $deliveredOrders = $orders->where('status', 'delivered');
         
+        // Calculate total items sold across all line items
+        $totalItemsSold = $deliveredOrders->sum(function($order) {
+            return $order->items->sum('quantity');
+        });
+        
         return [
             'total_orders' => $orders->count(),
             'delivered_orders' => $deliveredOrders->count(),
-            'total_items_sold' => $deliveredOrders->sum('quantity'),
+            'total_items_sold' => $totalItemsSold,
             'total_revenue' => $deliveredOrders->sum('actual_income'),
-            'total_cost' => $deliveredOrders->sum(fn($order) => $order->cost_price * $order->quantity),
+            'total_cost' => $deliveredOrders->sum('total_cost'),
             'total_profit' => $deliveredOrders->sum('profit'),
             'platform_deductions' => $deliveredOrders->sum('platform_deduction'),
             'average_profit_margin' => $deliveredOrders->avg('profit_margin'),
@@ -117,32 +122,56 @@ class FinancialReport extends Page
                 'Platform',
                 'Product SKU',
                 'Product Name',
-                'Number of Items',
-                'Cost Price',
-                'Selling Price',
+                'Quantity',
+                'Unit Price',
+                'Subtotal',
+                'Total Amount',
                 'Platform Deduction',
                 'Actual Income',
                 'Profit',
                 'Order Date',
             ]);
             
-            // Data rows
+            // Data rows - one row per line item
             foreach ($orders as $order) {
-                fputcsv($file, [
-                    $order->buyer_name,
-                    $order->order_id,
-                    $order->status,
-                    $order->platform,
-                    $order->product?->sku ?? 'N/A',
-                    $order->product?->name ?? 'N/A',
-                    $order->quantity,
-                    number_format($order->cost_price, 2),
-                    number_format($order->selling_price, 2),
-                    number_format($order->platform_deduction, 2),
-                    number_format($order->actual_income, 2),
-                    number_format($order->profit, 2),
-                    $order->order_date->format('Y-m-d'),
-                ]);
+                if ($order->items->count() > 0) {
+                    foreach ($order->items as $item) {
+                        fputcsv($file, [
+                            $order->buyer_name,
+                            $order->order_id,
+                            $order->status,
+                            $order->platform,
+                            $item->product?->sku ?? 'N/A',
+                            $item->product?->name ?? 'N/A',
+                            $item->quantity,
+                            number_format($item->selling_price, 2),
+                            number_format($item->subtotal, 2),
+                            number_format($order->total_amount, 2),
+                            number_format($order->platform_deduction, 2),
+                            number_format($order->actual_income, 2),
+                            number_format($order->profit, 2),
+                            $order->order_date->format('Y-m-d'),
+                        ]);
+                    }
+                } else {
+                    // Order with no items (shouldn't happen, but handle gracefully)
+                    fputcsv($file, [
+                        $order->buyer_name,
+                        $order->order_id,
+                        $order->status,
+                        $order->platform,
+                        'N/A',
+                        'No items',
+                        0,
+                        0,
+                        0,
+                        number_format($order->total_amount, 2),
+                        number_format($order->platform_deduction, 2),
+                        number_format($order->actual_income, 2),
+                        number_format($order->profit, 2),
+                        $order->order_date->format('Y-m-d'),
+                    ]);
+                }
             }
             
             // Summary

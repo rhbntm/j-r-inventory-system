@@ -33,25 +33,6 @@ class SalesOrderResource extends Resource
             ->schema([
                 Forms\Components\Section::make('Order Information')
                     ->schema([
-                        Forms\Components\Select::make('product_id')
-                            ->label('Product')
-                            ->relationship('product', 'name')
-                            ->searchable(['sku', 'name'])
-                            ->preload()
-                            ->required()
-                            ->reactive()
-                            ->afterStateUpdated(function ($state, callable $set) {
-                                if ($state) {
-                                    $product = Product::find($state);
-                                    if ($product) {
-                                        $set('cost_price', $product->cost_price);
-                                        $set('selling_price', $product->selling_price);
-                                    }
-                                }
-                            })
-                            ->getOptionLabelFromRecordUsing(fn (Product $record) => "{$record->sku} - {$record->name}")
-                            ->columnSpan(2),
-                        
                         Forms\Components\TextInput::make('order_id')
                             ->label('Order ID')
                             ->required()
@@ -94,40 +75,100 @@ class SalesOrderResource extends Resource
                     ])
                     ->columns(2),
                 
-                Forms\Components\Section::make('Pricing & Quantity')
+                Forms\Components\Section::make('Order Items')
                     ->schema([
-                        Forms\Components\TextInput::make('quantity')
-                            ->label('Quantity')
-                            ->required()
-                            ->numeric()
-                            ->minValue(1)
-                            ->reactive()
-                            ->afterStateUpdated(function ($state, callable $get, callable $set) {
-                                $sellingPrice = $get('selling_price') ?? 0;
-                                $platformDeduction = $get('platform_deduction') ?? 0;
-                                $actualIncome = ($sellingPrice * $state) - $platformDeduction;
-                                $set('actual_income', number_format($actualIncome, 2, '.', ''));
-                            }),
-                        
-                        Forms\Components\TextInput::make('cost_price')
-                            ->label('Cost Price (per unit)')
-                            ->required()
-                            ->numeric()
-                            ->prefix('₱')
-                            ->minValue(0),
-                        
-                        Forms\Components\TextInput::make('selling_price')
-                            ->label('Selling Price (per unit)')
-                            ->required()
-                            ->numeric()
-                            ->prefix('₱')
-                            ->minValue(0)
-                            ->reactive()
-                            ->afterStateUpdated(function ($state, callable $get, callable $set) {
-                                $quantity = $get('quantity') ?? 1;
-                                $platformDeduction = $get('platform_deduction') ?? 0;
-                                $actualIncome = ($state * $quantity) - $platformDeduction;
-                                $set('actual_income', number_format($actualIncome, 2, '.', ''));
+                        Forms\Components\Repeater::make('items')
+                            ->relationship('items')
+                            ->schema([
+                                Forms\Components\Select::make('product_id')
+                                    ->label('Product')
+                                    ->relationship('product', 'name')
+                                    ->searchable(['sku', 'name'])
+                                    ->preload()
+                                    ->required()
+                                    ->reactive()
+                                    ->afterStateUpdated(function ($state, callable $set) {
+                                        if ($state) {
+                                            $product = Product::find($state);
+                                            if ($product) {
+                                                $set('cost_price', $product->cost_price);
+                                                $set('selling_price', $product->selling_price);
+                                            }
+                                        }
+                                    })
+                                    ->getOptionLabelFromRecordUsing(fn (Product $record) => "{$record->sku} - {$record->name} (Stock: {$record->stock})")
+                                    ->columnSpan(2),
+                                
+                                Forms\Components\TextInput::make('quantity')
+                                    ->label('Qty')
+                                    ->numeric()
+                                    ->minValue(1)
+                                    ->required()
+                                    ->reactive()
+                                    ->afterStateUpdated(function ($state, callable $get, callable $set) {
+                                        $sellingPrice = $get('selling_price') ?? 0;
+                                        $subtotal = $sellingPrice * $state;
+                                        $set('subtotal', number_format($subtotal, 2, '.', ''));
+                                    })
+                                    ->default(1),
+                                
+                                Forms\Components\TextInput::make('cost_price')
+                                    ->label('Cost')
+                                    ->numeric()
+                                    ->prefix('₱')
+                                    ->required()
+                                    ->minValue(0)
+                                    ->disabled()
+                                    ->dehydrated(),
+                                
+                                Forms\Components\TextInput::make('selling_price')
+                                    ->label('Price')
+                                    ->numeric()
+                                    ->prefix('₱')
+                                    ->required()
+                                    ->minValue(0)
+                                    ->reactive()
+                                    ->afterStateUpdated(function ($state, callable $get, callable $set) {
+                                        $quantity = $get('quantity') ?? 1;
+                                        $subtotal = $state * $quantity;
+                                        $set('subtotal', number_format($subtotal, 2, '.', ''));
+                                    }),
+                                
+                                Forms\Components\Placeholder::make('subtotal_display')
+                                    ->label('Subtotal')
+                                    ->content(function (callable $get) {
+                                        $quantity = $get('quantity') ?? 0;
+                                        $sellingPrice = $get('selling_price') ?? 0;
+                                        $subtotal = $quantity * $sellingPrice;
+                                        return '₱' . number_format($subtotal, 2);
+                                    }),
+                                
+                                Forms\Components\Hidden::make('subtotal')
+                                    ->dehydrated(),
+                            ])
+                            ->columns(6)
+                            ->minItems(1)
+                            ->defaultItems(1)
+                            ->addActionLabel('Add Another Product')
+                            ->reorderable(false)
+                            ->collapsible()
+                            ->itemLabel(fn (array $state): ?string => 
+                                isset($state['product_id']) 
+                                    ? Product::find($state['product_id'])?->name ?? 'Product' 
+                                    : 'New Item'
+                            ),
+                    ]),
+                
+                Forms\Components\Section::make('Pricing Summary')
+                    ->schema([
+                        Forms\Components\Placeholder::make('total_amount_display')
+                            ->label('Total Amount')
+                            ->content(function (callable $get) {
+                                $items = $get('items') ?? [];
+                                $total = collect($items)->sum(function ($item) {
+                                    return ($item['quantity'] ?? 0) * ($item['selling_price'] ?? 0);
+                                });
+                                return '₱' . number_format($total, 2);
                             }),
                         
                         Forms\Components\TextInput::make('platform_deduction')
@@ -137,23 +178,28 @@ class SalesOrderResource extends Resource
                             ->default(0)
                             ->minValue(0)
                             ->reactive()
-                            ->afterStateUpdated(function ($state, callable $get, callable $set) {
-                                $sellingPrice = $get('selling_price') ?? 0;
-                                $quantity = $get('quantity') ?? 1;
-                                $actualIncome = ($sellingPrice * $quantity) - $state;
-                                $set('actual_income', number_format($actualIncome, 2, '.', ''));
-                            })
                             ->helperText('Platform commission, shipping fees, etc.'),
                         
-                        Forms\Components\TextInput::make('actual_income')
+                        Forms\Components\Placeholder::make('actual_income_display')
                             ->label('Actual Income')
-                            ->numeric()
-                            ->prefix('₱')
-                            ->disabled()
-                            ->dehydrated()
-                            ->helperText('Calculated: (Selling Price × Quantity) - Platform Deduction'),
+                            ->content(function (callable $get) {
+                                $items = $get('items') ?? [];
+                                $total = collect($items)->sum(function ($item) {
+                                    return ($item['quantity'] ?? 0) * ($item['selling_price'] ?? 0);
+                                });
+                                $platformDeduction = $get('platform_deduction') ?? 0;
+                                $actualIncome = $total - $platformDeduction;
+                                return '₱' . number_format($actualIncome, 2);
+                            })
+                            ->helperText('Calculated: Total Amount - Platform Deduction'),
+                        
+                        Forms\Components\Hidden::make('total_amount')
+                            ->dehydrated(),
+                        
+                        Forms\Components\Hidden::make('actual_income')
+                            ->dehydrated(),
                     ])
-                    ->columns(2),
+                    ->columns(3),
                 
                 Forms\Components\Section::make('Dates & Notes')
                     ->schema([
@@ -193,17 +239,13 @@ class SalesOrderResource extends Resource
                     ->searchable()
                     ->sortable(),
                 
-                Tables\Columns\TextColumn::make('product.sku')
-                    ->label('Product SKU')
-                    ->searchable()
+                Tables\Columns\TextColumn::make('items_count')
+                    ->label('Items')
+                    ->counts('items')
+                    ->badge()
+                    ->color('info')
                     ->sortable()
-                    ->url(fn (SalesOrder $record) => $record->product ? route('filament.admin.resources.products.edit', $record->product) : null),
-                
-                Tables\Columns\TextColumn::make('product.name')
-                    ->label('Product Name')
-                    ->searchable()
-                    ->limit(30)
-                    ->tooltip(fn (SalesOrder $record) => $record->product?->name),
+                    ->suffix(' items'),
                 
                 Tables\Columns\TextColumn::make('platform')
                     ->badge()
@@ -227,16 +269,11 @@ class SalesOrderResource extends Resource
                     ])
                     ->sortable(),
                 
-                Tables\Columns\TextColumn::make('quantity')
-                    ->label('Qty')
-                    ->numeric()
-                    ->sortable()
-                    ->alignCenter(),
-                
-                Tables\Columns\TextColumn::make('selling_price')
-                    ->label('Price')
+                Tables\Columns\TextColumn::make('total_amount')
+                    ->label('Total')
                     ->money('PHP')
-                    ->sortable(),
+                    ->sortable()
+                    ->weight('bold'),
                 
                 Tables\Columns\TextColumn::make('actual_income')
                     ->label('Actual Income')
@@ -308,7 +345,7 @@ class SalesOrderResource extends Resource
                 
                 Filter::make('profitable')
                     ->label('Profitable Only')
-                    ->query(fn (Builder $query): Builder => $query->whereRaw('actual_income > (cost_price * quantity)')),
+                    ->query(fn (Builder $query): Builder => $query->whereRaw('actual_income > 0')),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
