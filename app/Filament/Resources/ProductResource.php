@@ -30,6 +30,7 @@ class ProductResource extends Resource
         'available' => 'Available',
         'reserved' => 'Reserved',
         'to_be_shipped' => 'To Be Shipped',
+        'unavailable' => 'Unavailable',
         'discontinued' => 'Discontinued',
     ];
 
@@ -305,6 +306,7 @@ class ProductResource extends Resource
             'available' => 'success',
             'reserved' => 'warning',
             'to_be_shipped' => 'primary',
+            'unavailable' => 'danger',
             'discontinued' => 'danger',
             default => 'gray',
         };
@@ -432,6 +434,7 @@ class ProductResource extends Resource
                     'available' => 'success',
                     'reserved' => 'warning',
                     'to_be_shipped' => 'info',
+                    'unavailable' => 'danger',
                     'discontinued' => 'danger',
                     default => 'gray',
                 })
@@ -529,17 +532,27 @@ class ProductResource extends Resource
                         ->maxValue(fn(Product $record) => $record->available_stock)
                         ->default(1)
                         ->helperText(fn(Product $record) => "Available to reserve: {$record->available_stock}"),
-                    Forms\Components\TextInput::make('note')
-                        ->label('Customer Name / Note')
+                    
+                    Forms\Components\TextInput::make('customer_name')
+                        ->label('Customer Name')
                         ->required()
-                        ->placeholder('e.g., Jane Doe'),
+                        ->maxLength(255)
+                        ->placeholder('e.g., Maria Santos, John Doe')
+                        ->helperText('Enter the customer\'s name'),
+                    
+                    Forms\Components\Textarea::make('note')
+                        ->label('Additional Notes (Optional)')
+                        ->rows(2)
+                        ->placeholder('e.g., Will pick up Saturday, wants gift wrap')
+                        ->helperText('Optional: Add any special instructions'),
                 ])
                 ->action(function (Product $record, array $data) {
                     \App\Models\Reservation::create([
                         'product_id' => $record->id,
                         'quantity' => $data['quantity'],
+                        'customer_name' => $data['customer_name'],
                         'status' => 'pending',
-                        'note' => $data['note'],
+                        'note' => $data['note'] ?? null,
                     ]);
                 })
                 ->successNotificationTitle('✅ Item Reserved (Mined)'),

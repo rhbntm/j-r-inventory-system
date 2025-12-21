@@ -48,7 +48,11 @@ return new class extends Migration
         
         // Step 3: Remove old columns from sales_orders table
         Schema::table('sales_orders', function (Blueprint $table) {
+            // Drop foreign key first (required for MySQL)
             $table->dropForeign(['product_id']);
+            // Then drop index
+            $table->dropIndex(['product_id']);
+            // Finally drop columns
             $table->dropColumn([
                 'product_id',
                 'quantity',

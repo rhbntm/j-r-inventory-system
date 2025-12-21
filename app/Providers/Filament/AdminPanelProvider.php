@@ -35,6 +35,10 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::TOPBAR_START,
                 fn() => view('components.sidebar-toggle'),
             )
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn() => view('pwa-head'),
+            )
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->resources([
                 \App\Filament\Resources\ReservationResource::class,

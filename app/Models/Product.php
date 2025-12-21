@@ -47,6 +47,7 @@ class Product extends Model
             'available' => 'Available',
             'reserved' => 'Reserved',
             'to_be_shipped' => 'To Be Shipped',
+            'unavailable' => 'Unavailable',
             'discontinued' => 'Discontinued',
         ];
 
@@ -72,6 +73,7 @@ class Product extends Model
         return 'in_stock';
     }
 
+
     /**
      * Available stock after subtracting reserved quantity.
      */
@@ -88,6 +90,28 @@ class Product extends Model
     {
         $new = max(0, ($this->reserved_quantity ?? 0) + $delta);
         $this->update(['reserved_quantity' => $new]);
+    }
+
+    /**
+     * Total quantity added to stock (all stock-in movements).
+     * This is a calculated field from stock_movements table.
+     */
+    public function getTotalStockInAttribute(): int
+    {
+        return $this->stockMovements()
+            ->where('type', 'in')
+            ->sum('quantity') ?? 0;
+    }
+
+    /**
+     * Total quantity removed from stock (all stock-out movements).
+     * This is a calculated field from stock_movements table.
+     */
+    public function getTotalStockOutAttribute(): int
+    {
+        return $this->stockMovements()
+            ->where('type', 'out')
+            ->sum('quantity') ?? 0;
     }
 
     protected static function booted()
@@ -125,11 +149,13 @@ class Product extends Model
      * Evaluate and set product-level status from existing reservations.
      * Priority: if any reservation is 'confirmed' -> 'to_be_shipped'
      * else if any reservation is 'pending' -> 'reserved'
-     * else -> 'available' (unless discontinued)
+     * else -> 'available' (unless discontinued or unavailable)
      */
     public function evaluateStatusFromReservations()
     {
-        if ($this->status === 'discontinued') {
+        // Don't auto-update status for discontinued or unavailable products
+        // These are manual statuses that should not be changed by the reservation system
+        if (in_array($this->status, ['discontinued', 'unavailable'])) {
             return;
         }
 

@@ -43,16 +43,12 @@ class SalesOrderItem extends Model
     /**
      * Boot method to handle model events
      */
-    protected static function boot()
+    protected static function booted()
     {
         parent::boot();
 
         // Auto-calculate subtotal when creating
         static::creating(function ($item) {
-            if (!$item->subtotal) {
-                $item->subtotal = $item->selling_price * $item->quantity;
-            }
-            
             // Auto-populate cost_price from product if not set
             if (!$item->cost_price && $item->product) {
                 $item->cost_price = $item->product->cost_price;
@@ -61,6 +57,11 @@ class SalesOrderItem extends Model
             // Auto-populate selling_price from product if not set
             if (!$item->selling_price && $item->product) {
                 $item->selling_price = $item->product->selling_price;
+            }
+
+            // Calculate subtotal after prices are set
+            if (!$item->subtotal) {
+                $item->subtotal = ($item->selling_price ?? 0) * $item->quantity;
             }
         });
 

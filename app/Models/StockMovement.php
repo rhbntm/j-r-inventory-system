@@ -34,12 +34,17 @@ class StockMovement extends Model
             } else {
                 $product->decrement('stock', $movement->quantity);
             }
-            // Refresh product and update product-level status only for reservation/shipping markers.
-            // Do NOT set status based on stock thresholds here; stock_status is derived.
+            // Refresh product and update product-level status
             $product->refresh();
 
             // Do not override if product has been manually set to 'discontinued'
             if ($product->status === 'discontinued') {
+                return;
+            }
+
+            // If stock reaches 0 or less, mark as unavailable
+            if ($product->stock <= 0) {
+                $product->update(['status' => 'unavailable']);
                 return;
             }
 

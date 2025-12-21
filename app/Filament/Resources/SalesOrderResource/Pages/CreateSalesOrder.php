@@ -25,4 +25,10 @@ class CreateSalesOrder extends CreateRecord
         
         return $data;
     }
+
+    protected function afterCreate(): void
+    {
+        // Ensure totals are correct after items are saved
+        $this->record->recalculateTotals();
+    }
 }

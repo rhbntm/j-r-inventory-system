@@ -57,4 +57,27 @@ it('reserves, confirms and cancels correctly', function () {
     expect($product->reserved_quantity)->toBe(0);
     // status should remain 'to_be_shipped' because an earlier reservation was confirmed
     expect($product->status)->toBe('to_be_shipped');
+
+    // test cancelling a confirmed reservation restores stock
+    $r3 = Reservation::create(['product_id'=>$product->id,'quantity'=>2,'status'=>'pending']);
+    $product->refresh();
+    expect($product->reserved_quantity)->toBe(2);
+    
+    // confirm the reservation (stock should be reduced)
+    $r3->update(['status'=>'confirmed']);
+    $product->refresh();
+    expect($product->stock)->toBe(5); // 7 - 2
+    expect($product->reserved_quantity)->toBe(0);
+    
+    // cancel the confirmed reservation (stock should be restored)
+    $r3->update(['status'=>'cancelled']);
+    $product->refresh();
+    expect($product->stock)->toBe(7); // 5 + 2 restored
+    
+    // verify stock movement was created for restoration
+    $restoredMovement = \Illuminate\Support\Facades\DB::table('stock_movements')
+        ->where(['product_id' => $product->id, 'type' => 'in', 'quantity' => 2])
+        ->where('note', 'like', '%cancelled - stock restored%')
+        ->exists();
+    expect($restoredMovement)->toBeTrue();
 });

@@ -18,6 +18,7 @@ class SalesOrder extends Model
     const STATUS_REFUNDED = 'refunded';
 
     protected $fillable = [
+        'reservation_id',
         'order_id',
         'buyer_name',
         'platform',
@@ -47,12 +48,28 @@ class SalesOrder extends Model
     }
 
     /**
+     * Relationship: Sales order belongs to a reservation (optional, legacy)
+     */
+    public function reservation()
+    {
+        return $this->belongsTo(Reservation::class);
+    }
+    
+    /**
+     * Relationship: Sales order belongs to many reservations (via pivot table)
+     */
+    public function reservations()
+    {
+        return $this->belongsToMany(Reservation::class, 'reservation_sales_order');
+    }
+
+    /**
      * Activity log configuration
      */
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['order_id', 'buyer_name', 'platform', 'status', 'total_amount', 'platform_deduction', 'actual_income'])
+            ->logOnly(['reservation_id', 'order_id', 'buyer_name', 'platform', 'status', 'total_amount', 'platform_deduction', 'actual_income'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
             ->setDescriptionForEvent(fn(string $eventName) => "Sales order {$eventName}");
@@ -98,7 +115,7 @@ class SalesOrder extends Model
     /**
      * Boot method to handle model events
      */
-    protected static function boot()
+    protected static function booted()
     {
         parent::boot();
 

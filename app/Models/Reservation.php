@@ -13,7 +13,7 @@ use Exception;
 class Reservation extends Model
 {
     use HasFactory, LogsActivity;
-    protected $fillable = ['product_id', 'quantity', 'status', 'note'];
+    protected $fillable = ['product_id', 'customer_name', 'quantity', 'status', 'note'];
 
     /**
      * Activity log configuration
@@ -21,7 +21,7 @@ class Reservation extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['product_id', 'quantity', 'status', 'note'])
+            ->logOnly(['product_id', 'customer_name', 'quantity', 'status', 'note'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
             ->setDescriptionForEvent(fn(string $eventName) => "Reservation {$eventName}");
@@ -30,6 +30,30 @@ class Reservation extends Model
     public function product()
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /**
+     * Relationship: Reservation belongs to many sales orders (via pivot table)
+     */
+    public function salesOrders()
+    {
+        return $this->belongsToMany(SalesOrder::class, 'reservation_sales_order');
+    }
+    
+    /**
+     * Get the first/primary sales order for this reservation
+     */
+    public function salesOrder()
+    {
+        return $this->belongsToMany(SalesOrder::class, 'reservation_sales_order')->latest()->limit(1);
+    }
+
+    /**
+     * Check if reservation has been converted to a sales order
+     */
+    public function hasSalesOrder(): bool
+    {
+        return $this->salesOrders()->exists();
     }
 
     protected static function booted()
@@ -62,11 +86,42 @@ class Reservation extends Model
             }
         });
 
+
         // When reservation is updated, handle transitions
         static::updated(function ($reservation) {
             $product = $reservation->product;
             if (! $product) {
                 return;
+            }
+
+            // Handle product changes (when user changes the product in edit form)
+            $originalProductId = $reservation->getOriginal('product_id');
+            $newProductId = $reservation->product_id;
+            
+            if ($originalProductId !== $newProductId && $reservation->status === 'pending') {
+                // Get both products
+                $oldProduct = Product::find($originalProductId);
+                $newProduct = Product::find($newProductId);
+                
+                if (!$newProduct) {
+                    throw new Exception('New product not found');
+                }
+                
+                // Check if new product has enough available stock
+                if ($newProduct->available_stock < $reservation->quantity) {
+                    throw new Exception("Cannot change to this product: insufficient available stock. Available: {$newProduct->available_stock}, Needed: {$reservation->quantity}");
+                }
+                
+                // Release reserved quantity from old product
+                if ($oldProduct) {
+                    $oldProduct->adjustReservedQuantity(-1 * $reservation->quantity);
+                }
+                
+                // Reserve quantity on new product
+                $newProduct->adjustReservedQuantity($reservation->quantity);
+                
+                // Update product reference
+                $product = $newProduct;
             }
 
             // Validate quantity changes to prevent exceeding available stock
@@ -119,6 +174,17 @@ class Reservation extends Model
                 if ($reservation->getOriginal('status') === 'pending') {
                     $product->adjustReservedQuantity(-1 * $reservation->quantity);
                 }
+                
+                // If cancelling a confirmed reservation, restore the stock
+                if ($reservation->getOriginal('status') === 'confirmed') {
+                    // Create stock movement to restore stock
+                    StockMovement::create([
+                        'product_id' => $product->id,
+                        'type' => 'in',
+                        'quantity' => $reservation->quantity,
+                        'note' => "Reservation #{$reservation->id} cancelled - stock restored",
+                    ]);
+                }
 
                 $product->refresh();
                 $product->evaluateStatusFromReservations();
@@ -135,6 +201,17 @@ class Reservation extends Model
             // If deleted while pending, release reserved_quantity
             if ($reservation->status === 'pending') {
                 $product->adjustReservedQuantity(-1 * $reservation->quantity);
+            }
+            
+            // If deleted while confirmed, restore the stock
+            if ($reservation->status === 'confirmed') {
+                // Create stock movement to restore stock
+                StockMovement::create([
+                    'product_id' => $product->id,
+                    'type' => 'in',
+                    'quantity' => $reservation->quantity,
+                    'note' => "Reservation #{$reservation->id} deleted - stock restored",
+                ]);
             }
 
             $product->refresh();

@@ -88,23 +88,22 @@ class SalesOrderObserver
      */
     private function deductStock(SalesOrder $salesOrder): void
     {
-        // Iterate through each line item and deduct stock
         foreach ($salesOrder->items as $item) {
             $product = $item->product;
             
             if (!$product) {
-                continue;
+                continue; // Skip if product doesn't exist
             }
             
-            // Deduct from product stock
-            $product->decrement('stock', $item->quantity);
-            
-            // Create stock movement log
+            // Create stock movement record
+            // The StockMovement model will automatically:
+            // 1. Decrement the product stock
+            // 2. Update product status if needed
             \App\Models\StockMovement::create([
-                'product_id' => $item->product_id,
+                'product_id' => $product->id,
                 'type' => 'out',
                 'quantity' => $item->quantity,
-                'note' => "Sales Order #{$salesOrder->order_id} - Delivered to {$salesOrder->buyer_name}",
+                'note' => "Sales order #{$salesOrder->order_id} delivered",
             ]);
         }
     }

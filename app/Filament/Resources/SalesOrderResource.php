@@ -44,6 +44,17 @@ class SalesOrderResource extends Resource
                             ->label('Buyer Name')
                             ->required()
                             ->maxLength(255),
+                        
+                        Forms\Components\Select::make('reservation_id')
+                            ->label('Link to Reservation (Optional)')
+                            ->relationship('reservation', 'id')
+                            ->getOptionLabelFromRecordUsing(fn ($record) => 
+                                "Reservation #{$record->id} - {$record->customer_name} ({$record->product->sku})"
+                            )
+                            ->searchable(['id', 'customer_name'])
+                            ->preload()
+                            ->helperText('Link this order to an existing reservation')
+                            ->columnSpanFull(),
                     ])
                     ->columns(2),
                 
@@ -379,18 +390,23 @@ class SalesOrderResource extends Resource
                                 ]);
                             }
                         }),
+
+                    Tables\Actions\BulkAction::make('recalculate_totals')
+                        ->label('Recalculate Totals')
+                        ->icon('heroicon-o-calculator')
+                        ->color('warning')
+                        ->requiresConfirmation()
+                        ->action(function ($records) {
+                            foreach ($records as $record) {
+                                $record->recalculateTotals();
+                            }
+                        })
+                        ->successNotificationTitle('Totals recalculated successfully'),
                     
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ])
             ->defaultSort('order_date', 'desc');
-    }
-
-    public static function getRelations(): array
-    {
-        return [
-            //
-        ];
     }
 
     public static function getPages(): array

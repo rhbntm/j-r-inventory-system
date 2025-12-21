@@ -32,4 +32,10 @@ class EditSalesOrder extends EditRecord
         
         return $data;
     }
+
+    protected function afterSave(): void
+    {
+        // Ensure totals are correct after items are saved
+        $this->record->recalculateTotals();
+    }
 }
