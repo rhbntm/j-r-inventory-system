@@ -14,6 +14,7 @@ class Product extends Model
         'sku',
         'name',
         'category',
+        'category_id',
         'batch',
         'size',
         'color',
@@ -138,6 +139,11 @@ class Product extends Model
     public function salesOrders()
     {
         return $this->hasMany(SalesOrder::class);
+    }
+
+    public function category()
+    {
+        return $this->belongsTo(Category::class);
     }
 
     public function salesOrderItems()

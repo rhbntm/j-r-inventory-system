@@ -40,25 +40,7 @@ class ProductResource extends Resource
         'out_of_stock' => 'Out Of Stock',
     ];
 
-    // SKU Category Mapping (prefix => category name)
-    public const SKU_CATEGORY_MAP = [
-        'A' => 'A-Croptop',
-        'B' => 'B-Blouse',
-        'C' => 'C-Skirt',
-        'D' => 'D-Long-sleeve',
-        'E' => 'E-Short',
-        'F' => 'F-Terno',
-        'G' => 'G-Sweater',
-        'H' => 'H-Swimwear',
-        'I' => 'I-Sando', 
-        'J' => 'J-Dress',
-        'K' => 'K-T-shirt',
-        'L' => 'L-Pants',
-        'M' => 'M-Test',
-        'N' => 'N-Test2'
-
-        // Add more mappings as needed: 'M' => 'Category Name', etc.
-    ];
+    // SKU Category Mapping is removed in favor of dynamic categories
 
     public const SIZE_OPTIONS = [
         'XS' => 'XS',
@@ -96,21 +78,30 @@ class ProductResource extends Resource
             Forms\Components\TextInput::make('sku')
                 ->label('SKU')
                 ->required()
-                ->unique(ignoreRecord: true)
-                ->live()
-                ->afterStateUpdated(fn(Forms\Set $set, ?string $state) => 
-                    $set('category', self::extractCategoryFromSku($state))
-                ),
+                ->unique(ignoreRecord: true),
 
             Forms\Components\TextInput::make('name')
                 ->required(),
 
-                Forms\Components\Select::make('category')
+                Forms\Components\Select::make('category_id')
                     ->label('Category')
-                    ->options(self::SKU_CATEGORY_MAP)
+                    ->relationship('category', 'name')
                     ->required()
                     ->searchable()
-                    ->preload(),
+                    ->preload()
+                    ->createOptionForm([
+                        Forms\Components\TextInput::make('name')
+                            ->required()
+                            ->maxLength(255)
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(fn (Forms\Set $set, ?string $state) => $set('slug', \Illuminate\Support\Str::slug($state))),
+                        Forms\Components\TextInput::make('slug')
+                            ->required()
+                            ->maxLength(255)
+                            ->unique('categories', 'slug'),
+                        Forms\Components\ColorPicker::make('color')
+                            ->default('#3b82f6'),
+                    ]),
 
                 Forms\Components\TextInput::make('batch')
                     ->label('Batch')
@@ -350,28 +341,11 @@ class ProductResource extends Resource
                 ->toggleable(isToggledHiddenByDefault: false)
                 ->tooltip(fn ($state): ?string => strlen($state) > 40 ? $state : null),
 
-            Tables\Columns\TextColumn::make('category')
+            Tables\Columns\TextColumn::make('category.name')
                 ->label('Category')
                 ->sortable()
                 ->badge()
-                ->formatStateUsing(fn (string $state): string => substr($state, 2)) // Remove "A-", "B-", etc.
-                ->color(fn (string $state): string => match (substr($state, 2)) {
-                    'Croptop' => 'purple',
-                    'Blouse' => 'pink',
-                    'Skirt' => 'blue',
-                    'Dress' => 'green',
-                    'Pants' => 'orange',
-                    'Long-sleeve' => 'indigo',
-                    'Short' => 'yellow',
-                    'Terno' => 'rose',
-                    'Sweater' => 'cyan',
-                    'Swimwear' => 'teal',
-                    'Sando' => 'lime',
-                    'T-shirt' => 'amber',
-                    'Test' => 'fuchsia',
-                    'Test2' => 'violet',
-                    default => 'gray',
-                })
+                ->color(fn (Product $record): string => $record->category?->color ?? 'gray')
                 ->searchable(),
 
             Tables\Columns\TextColumn::make('batch')
@@ -455,13 +429,9 @@ class ProductResource extends Resource
     {
         return [
             // Product Attribute Filters - grouped together
-            Tables\Filters\SelectFilter::make('category')
+            Tables\Filters\SelectFilter::make('category_id')
                 ->label('📦 Category')
-                ->options(
-                    collect(self::SKU_CATEGORY_MAP)
-                        ->mapWithKeys(fn($value) => [$value => substr($value, 2)])
-                        ->toArray()
-                )
+                ->relationship('category', 'name')
                 ->searchable()
                 ->preload()
                 ->indicator('Category'),
@@ -627,19 +597,5 @@ class ProductResource extends Resource
         ]);
     }
 
-    /**
-     * Extract category from SKU based on prefix letter(s).
-     * E.g., "A1" -> "Croptop", "B50" -> "Blouse", "C99" -> "Skirt"
-     */
-    private static function extractCategoryFromSku(?string $sku): ?string
-    {
-        if (!$sku) {
-            return null;
-        }
-
-        // Get the first character (letter)
-        $prefix = strtoupper(substr($sku, 0, 1));
-
-        return self::SKU_CATEGORY_MAP[$prefix] ?? null;
-    }
+    // SKU mapping logic removed
 }

@@ -6,7 +6,7 @@
     <title>Invoice - {{ $order->order_id }}</title>
     <style>
         body {
-            font-family: 'Helvetica', 'Arial', sans-serif;
+            font-family: 'DejaVu Sans', 'Helvetica', 'Arial', sans-serif;
             color: #333;
             line-height: 1.6;
             margin: 0;
@@ -144,8 +144,8 @@
                             <small>SKU: {{ $item->product->sku }}</small>
                         </td>
                         <td style="text-align: center;">{{ $item->quantity }}</td>
-                        <td style="text-align: right;">&#8369;{{ number_format($item->selling_price, 2) }}</td>
-                        <td style="text-align: right;">&#8369;{{ number_format($item->subtotal, 2) }}</td>
+                        <td style="text-align: right;">₱{{ number_format($item->selling_price, 2) }}</td>
+                        <td style="text-align: right;">₱{{ number_format($item->subtotal, 2) }}</td>
                     </tr>
                 @endforeach
             </tbody>
@@ -153,7 +153,7 @@
 
         <div class="totals">
             <div class="grand-total">
-                Total Amount: &#8369;{{ number_format($order->total_amount, 2) }}
+                Total Amount: ₱{{ number_format($order->total_amount, 2) }}
             </div>
         </div>
 
