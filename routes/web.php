@@ -31,10 +31,13 @@ Route::get('/admin/reports/print/valuation', function () {
 })->middleware(['auth'])->name('reports.print.valuation');
 
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    
+    // Invoice Routes
+    Route::get('/admin/sales-orders/{order}/invoice', [\App\Http\Controllers\InvoiceController::class, 'download'])->name('admin.sales-orders.invoice');
 });
 
 require __DIR__.'/auth.php';
