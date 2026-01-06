@@ -26,23 +26,21 @@ class SalesOrderSeeder extends Seeder
         foreach ($products->take(10) as $product) {
             \App\Models\SalesOrder::factory()
                 ->delivered()
-                ->create(['product_id' => $product->id]);
+                ->create();
         }
         
         // Create pending/shipping orders (10 orders)
         foreach ($products->skip(5)->take(10) as $product) {
             \App\Models\SalesOrder::factory()
                 ->pending()
-                ->create(['product_id' => $product->id]);
+                ->create();
         }
         
         // Create a few cancelled orders (5 orders)
         for ($i = 0; $i < 5; $i++) {
             \App\Models\SalesOrder::factory()
                 ->cancelled()
-                ->create([
-                    'product_id' => $products->random()->id,
-                ]);
+                ->create();
         }
         
         $this->command->info('Sample sales orders created successfully!');
