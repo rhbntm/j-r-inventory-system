@@ -19,7 +19,10 @@
 /storage/*.key
 /storage/pail
 /vendor
+ai.context/
 db_backup/
+db_backup.txt
+test_output.txt
 Homestead.json
 Homestead.yaml
 Thumbs.db
