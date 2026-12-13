@@ -1,6 +1,7 @@
-# J&R Snack Inventory Management System
+# J&R Inventory Management System
 
-An inventory, sales, and reservation management system for local snack sellers, built with **Laravel 12** and **Filament 3**.
+An inventory, sales, and reservation management system for an online clothing store, built with **Laravel 12** and **Filament 3**.
+
 
 ---
 
@@ -25,6 +26,21 @@ An inventory, sales, and reservation management system for local snack sellers, 
 - **Packages**: `barryvdh/laravel-dompdf`, `maatwebsite/excel`, `spatie/laravel-activitylog`
 
 ---
+
+## Screenshots of all routes
+
+<img width="1599" height="726" alt="image" src="https://github.com/user-attachments/assets/53b4dcfd-b5f7-4f9a-8703-f77f2013d238" />
+<img width="1599" height="730" alt="image" src="https://github.com/user-attachments/assets/db0d9fbb-6c07-47f6-8bd9-d9f6c5ed221a" />
+<img width="1599" height="725" alt="image" src="https://github.com/user-attachments/assets/479eea55-dfbe-4506-bf4e-e32fd5744099" />
+<img width="1599" height="722" alt="image" src="https://github.com/user-attachments/assets/d7da2d2d-0a42-4ebe-aa64-6c1cde6d1752" />
+<img width="1599" height="730" alt="image" src="https://github.com/user-attachments/assets/139fe821-b3d5-4cdc-8a82-2ced4bf521a5" />
+<img width="1599" height="728" alt="image" src="https://github.com/user-attachments/assets/609a7dd6-1e79-4f47-8494-6b6ebfae85d6" />
+<img width="1599" height="727" alt="image" src="https://github.com/user-attachments/assets/4f4e257f-6655-4c9f-bbac-88d4f29609c5" />
+<img width="1599" height="727" alt="image" src="https://github.com/user-attachments/assets/4e0ae70e-cfcf-4cf7-a78c-204ca1079d82" />
+<img width="1599" height="739" alt="image" src="https://github.com/user-attachments/assets/0fb8f5e4-33be-4c87-a942-c5e2fa1620e5" />
+<img width="1599" height="719" alt="image" src="https://github.com/user-attachments/assets/cc6cdde1-40ea-448a-8dff-2326a6d6cc98" />
+
+
 
 ## Setup Instructions
 
